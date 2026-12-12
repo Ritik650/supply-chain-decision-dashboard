@@ -1,0 +1,26 @@
+# Downloads the data, builds the warehouse and runs every test, including the 15 data-quality rules, the
+# business-question SQL against the notebooks' findings, and the star schema diagram against the warehouse.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # The source CSV is 96 MB from Mendeley. download_data.py checks its SHA-256, so a cached copy is safe to reuse.
+      - uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: dataco-v5-${{ hashFiles('scripts/download_data.py') }}
+      - run: python scripts/download_data.py
+      - run: python scripts/build.py
+      - run: python -m pytest tests -q -rs
