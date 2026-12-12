@@ -111,7 +111,7 @@ python genai/ask.py "What was the late-delivery rate by shipping mode in 2016?"
 
 ```bash
 pip install -r requirements.txt
-python scripts/download_data.py          # 96 MB from Mendeley, SHA-256 checked
+python scripts/download_data.py          # 96 MB from Mendeley or the release mirror, SHA-256 checked
 python scripts/build.py                  # star schema + data-quality rules (~6 s)
 python -m pytest tests -q                # 47 tests
 python scripts/run_notebooks.py          # Q1-Q4, writes outputs/findings and outputs/figures
@@ -156,4 +156,8 @@ dimensions, Power Query preparation and DAX measures. It shares no data or code 
 DataCo Smart Supply Chain for Big Data Analysis: Constante, F., Silva, F., Pereira, A. (2019), Mendeley Data, v5,
 [doi:10.17632/8gx2fvg2k6.5](https://doi.org/10.17632/8gx2fvg2k6.5), licensed CC BY 4.0. The data appears to be
 synthetic (uniform shipping times, evenly rotated discount rates), which the analysis states rather than hides.
+Because Mendeley refuses some networks, CI among them, the release
+[data-dataco-v5](https://github.com/Ritik650/supply-chain-decision-dashboard/releases/tag/data-dataco-v5) holds an
+unmodified copy of the three files under the same licence; `download_data.py` falls back to it and checks either
+source against the same pinned SHA-256 hashes.
 Dashboard layout started from a Google Stitch design.
