@@ -1,5 +1,7 @@
 # Supply Chain Decision Dashboard
 
+[![tests](https://github.com/Ritik650/supply-chain-decision-dashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/Ritik650/supply-chain-decision-dashboard/actions/workflows/tests.yml)
+
 **Where is this retailer losing money and missing deliveries, and what should operations do about it?**
 180,519 DataCo order items modelled into a DuckDB star schema with 15 data-quality rules, four business questions
 answered with significance tests, a five-page BI dashboard with a discount-cap what-if, a one-page decision memo,
@@ -8,7 +10,8 @@ and an LLM text-to-SQL assistant with a 40-question execution-accuracy harness.
 **[Live dashboard](https://ritik650.github.io/supply-chain-decision-dashboard/)** ·
 **[Decision memo (PDF)](memo/decision_memo.pdf)** ·
 **[Power BI report (PDF)](dashboard/powerbi/supply_chain_dashboard.pdf)** ·
-[Notebooks](notebooks/) · [Data-quality log](docs/data_quality_log.md) · [KPI definitions](docs/kpi_definitions.md) ·
+[Business questions in SQL](sql/questions/) · [KPI dictionary](docs/kpi_definitions.md) ·
+[Star schema](docs/architecture.md#star-schema) · [Notebooks](notebooks/) · [Data-quality log](docs/data_quality_log.md) ·
 [Architecture](docs/architecture.md)
 
 ![Dashboard demo](dashboard/demo.gif)
@@ -27,7 +30,9 @@ and an LLM text-to-SQL assistant with a 40-question execution-accuracy harness.
 ## Findings
 
 Window: January 2015 – September 2017 (33 months), cancelled and suspected-fraud orders excluded. Every number
-traces to a query in [`sql/analysis/`](sql/analysis/) and a notebook cell. Findings are associations, not causes.
+traces to a query in [`sql/analysis/`](sql/analysis/) and a notebook cell. Each question also has its own SQL
+files in [`sql/questions/`](sql/questions/), one per business question, which a test holds to the notebooks'
+numbers. Findings are associations, not causes.
 
 | Question | Finding (number + comparison) | Decision | Where |
 |---|---|---|---|
@@ -68,7 +73,11 @@ flowchart LR
 ```
 
 Star schema at order-item grain: `fact_order_items` with `dim_date`, `dim_customer`, `dim_product`,
-`dim_geography`, `dim_shipping` ([diagram](docs/architecture.md#star-schema)).
+`dim_geography`, `dim_shipping`. The diagram is drawn from the built warehouse by
+[`scripts/draw_schema.py`](scripts/draw_schema.py), and a test fails if it falls out of date. Every KPI's
+definition and grain, including which slices it can be summed across, is in the [KPI dictionary](docs/kpi_definitions.md).
+
+![Star schema](docs/star_schema.svg)
 
 **Dashboard.** Five pages (executive summary, delivery, discounts, customers, products) plus definitions, with
 the same global filters everywhere (date range, market, segment, category) and a takeaway line on every page.
@@ -104,11 +113,12 @@ python genai/ask.py "What was the late-delivery rate by shipping mode in 2016?"
 pip install -r requirements.txt
 python scripts/download_data.py          # 96 MB from Mendeley, SHA-256 checked
 python scripts/build.py                  # star schema + data-quality rules (~6 s)
-python -m pytest tests -q                # 36 tests
+python -m pytest tests -q                # 47 tests
 python scripts/run_notebooks.py          # Q1-Q4, writes outputs/findings and outputs/figures
 python scripts/export_dashboard.py       # dashboard data
 python -m http.server -d dashboard/web   # open http://localhost:8000
 python memo/build_memo.py                # memo PDF from the findings
+python scripts/draw_schema.py            # redraw docs/star_schema.svg
 ```
 
 Or `make all`. For the LLM evaluation, put `GROQ_API_KEY=...` (free at console.groq.com) in a `.env` file at the
@@ -119,17 +129,27 @@ repo root, then `make eval`. `GEMINI_API_KEY` or any OpenAI-compatible endpoint 
 
 ```
 ├── scripts/       download_data, build (one command), run_notebooks, export_dashboard, check_dashboard,
-│                  make_demo_gif, make_pbip, validate_pbip
-├── sql/           00_load → 01_staging → 02_dimensions → 03_fact; tests/ (15 rules); analysis/ (one file per number)
+│                  make_demo_gif, make_pbip, validate_pbip, draw_schema
+├── sql/           00_load → 01_staging → 02_dimensions → 03_fact; tests/ (15 rules); analysis/ (one file per number);
+│                  questions/ (one file per business question)
 ├── scdd/          shared paths, KPI constants, stats helpers, chart style
 ├── notebooks/     Q1-Q4 (executed) + src/ (diff-friendly sources)
 ├── outputs/       findings/*.json (numbers the memo cites), figures/
 ├── dashboard/     web/ (public dashboard, GitHub Pages), powerbi/ (Power BI project), screenshots/, demo.gif
 ├── memo/          decision_memo.pdf (+ .md), build_memo.py
 ├── genai/         ask.py, prompt.md, llm.py, eval/ (questions, run_eval, results.md)
-├── docs/          data_quality_log.md (generated), kpi_definitions.md, architecture.md
-└── tests/         warehouse rules + text-to-SQL safety and scoring
+├── docs/          data_quality_log.md (generated), kpi_definitions.md (KPI dictionary), architecture.md,
+│                  star_schema.svg (generated)
+├── tests/         warehouse rules, business questions against the findings, schema diagram, text-to-SQL safety
+│                  and scoring
+└── it-spend-analysis/  an earlier, separate Power BI dashboard on IT spend (below)
 ```
+
+## Also here: IT spend analysis in Power BI
+
+[`it-spend-analysis/`](it-spend-analysis/) is an earlier, separate Power BI project, moved here from its own
+repository: a two-page report on about 166,000 IT spend transactions, with a star schema of one fact table and four
+dimensions, Power Query preparation and DAX measures. It shares no data or code with the supply chain analysis.
 
 ## Data and credits
 
