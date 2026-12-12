@@ -9,6 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from genai.ask import UnsafeSQL, check_sql, extract_sql, open_readonly, run_sql  # noqa: E402
 from genai.eval.compare import results_match  # noqa: E402
+from scdd.db import DB_PATH  # noqa: E402
+
+needs_warehouse = pytest.mark.skipif(not DB_PATH.exists(), reason="warehouse not built")
 
 
 @pytest.mark.parametrize("sql", [
@@ -37,6 +40,7 @@ def test_blocks_everything_else(sql):
         check_sql(sql)
 
 
+@needs_warehouse
 def test_connection_cannot_read_files_or_write():
     con = open_readonly()
     with pytest.raises(Exception):
@@ -45,6 +49,7 @@ def test_connection_cannot_read_files_or_write():
         con.execute("CREATE TABLE x AS SELECT 1").fetchall()
 
 
+@needs_warehouse
 def test_timeout_interrupts_long_query():
     con = open_readonly()
     with pytest.raises(TimeoutError):
