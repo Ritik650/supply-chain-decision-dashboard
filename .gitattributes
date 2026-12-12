@@ -4,3 +4,5 @@
 *.gif binary
 *.bin binary
 *.ipynb text eol=lf
+*.pbix binary
+*.xlsx binary
