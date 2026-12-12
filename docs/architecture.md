@@ -29,59 +29,26 @@ flowchart LR
 
 ## Star schema
 
-```mermaid
-erDiagram
-    fact_order_items }o--|| dim_date : "order_date_key / ship_date_key"
-    fact_order_items }o--|| dim_customer : customer_key
-    fact_order_items }o--|| dim_product : product_key
-    fact_order_items }o--|| dim_geography : geo_key
-    fact_order_items }o--|| dim_shipping : shipping_key
-    fact_order_items {
-        int order_item_id PK "grain: one row per order item"
-        int order_id "degenerate dimension"
-        bool is_valid_order "false for CANCELED, SUSPECTED_FRAUD"
-        bool is_late "actual_days > scheduled_days"
-        double sales "gross"
-        double discount
-        double discount_rate "applied rate"
-        double item_total "net revenue"
-        double profit
-        smallint quantity
-        smallint actual_days
-        smallint scheduled_days
-    }
-    dim_date {
-        int date_key PK
-        date date
-        date month_start
-        bool in_analysis_window
-    }
-    dim_customer {
-        int customer_key PK
-        varchar segment
-        date cohort_month "first valid order"
-    }
-    dim_product {
-        int product_key PK
-        varchar product_name
-        varchar category_name
-        varchar department_name
-        double list_price
-    }
-    dim_geography {
-        int geo_key PK
-        varchar market
-        varchar order_region
-        varchar order_country
-        varchar order_city
-    }
-    dim_shipping {
-        int shipping_key PK
-        varchar shipping_mode
-        int promised_days
-        varchar payment_type
-    }
-```
+![Star schema: fact_order_items at order-item grain, joined to dim_date (twice), dim_customer, dim_product, dim_geography and dim_shipping](star_schema.svg)
+
+Drawn from the built warehouse by `python scripts/draw_schema.py`, with every table, column, type and row count
+read from DuckDB's catalog. `tests/test_schema_diagram.py` fails if the committed drawing no longer matches the
+warehouse. The warehouse declares no foreign keys, so rule T02 checks every join on each build.
+
+Columns whose meaning is not in their name:
+
+| Column | Meaning |
+|---|---|
+| `fact_order_items.order_id` | Degenerate dimension: the order an item belongs to. Order-level fields are constant within it (rule T15) |
+| `fact_order_items.is_valid_order` | FALSE for `CANCELED` and `SUSPECTED_FRAUD`. Every KPI uses only TRUE |
+| `fact_order_items.is_late` | `actual_days > scheduled_days` |
+| `fact_order_items.sales` | Gross sales, before discount |
+| `fact_order_items.item_total` | Net revenue, after discount |
+| `fact_order_items.discount_rate` | The rate actually applied, discount ÷ sales. `discount_rate_listed` is the source's label |
+| `fact_order_items.late_delivery_risk_src` | The source's own late flag, kept to check `is_late` (rule T06) |
+| `dim_customer.cohort_month` | Month of the customer's first valid order |
+| `dim_date.in_analysis_window` | TRUE from January 2015 to September 2017 |
+| `dim_shipping.promised_days` | The days each mode promises: Same Day 0, First Class 1, Second Class 2, Standard 4 |
 
 ## Why these choices
 

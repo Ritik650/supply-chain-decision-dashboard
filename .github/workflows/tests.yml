@@ -1,0 +1,40 @@
+# Downloads the data, builds the warehouse and runs every test: the 15 data-quality rules, the business-question
+# SQL against the notebooks' findings, the star schema diagram against the warehouse, and the text-to-SQL safety
+# and scoring tests.
+#
+# Mendeley refuses downloads from some CI networks, GitHub's runners among them when this was written. Then the
+# warehouse is not built, a warning says so, and the tests that need it skip themselves. Run the full suite
+# locally: python scripts/download_data.py && python scripts/build.py && python -m pytest tests -q
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # download_data.py checks each file's SHA-256, so a cached copy is safe to reuse.
+      - uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: dataco-v5-${{ hashFiles('scripts/download_data.py') }}
+      - name: Download the data
+        id: data
+        run: |
+          if python scripts/download_data.py; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The data could not be downloaded, so the warehouse was not built and the tests that need it are skipped."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.data.outputs.ok == 'true'
+        run: python scripts/build.py
+      - run: python -m pytest tests -q -rs
